@@ -36,12 +36,16 @@ function Link({link}){
  return <g><path d={p.map((t,i)=>(i?'L':'M')+t.x+','+t.y).join(' ')} stroke="#577596" strokeWidth="2" fill="none"/><path d={'M'+(p.at(-1).x-8)+','+(p.at(-1).y-5)+' L'+p.at(-1).x+','+p.at(-1).y+' L'+(p.at(-1).x-8)+','+(p.at(-1).y+5)} fill="none" stroke="#577596" strokeWidth="2"/></g>
 }
 const config={toolbarConfig:[],elementConfig:{components:{stage:{component:Card,minSize:{width,height}}}},linkConfig:{components:{route:{component:Link,hasArrow:true,showName:false}}},globalConfig:{gridSize:25}};
+const defaultReviewCase={earthquake:'earthquake-plate-calculation-5', financial:'financial-analysis-1', gdp:'weighted-gdp-calculation-1', stock:'stock-data-visualization-1'};
 export default function Visual(){
  const ref=useRef(null);
  const [type,setType]=useState('earthquake');
  const [target,setTarget]=useState('');
  const [message,setMessage]=useState('');
  const [busy,setBusy]=useState(false);
+ const [review,setReview]=useState(null);
+ const [liveId,setLiveId]=useState('');
+ const [liveResults,setLiveResults]=useState([]);
  const [family,cases,nodes]=catalog[type];
  const stages=[...nodes,['official','官方验收','容器内的最终产物','原版 test.sh 的 reward']];
  const elements=stages.map(([id,name,input,output],i)=>({
@@ -57,6 +61,22 @@ const links=elements.slice(1).map((next,i)=>({
   const saved=localStorage.getItem(storageKey);
   ref.current?.setView(saved ? JSON.parse(saved) : {id:storageKey,elements,links});
  },[storageKey]);
+ useEffect(()=>{
+  if(!liveId)return;
+  let active=true;
+  const timer=setInterval(async ()=>{
+   try{
+    const response=await fetch('/test/week4/launch?id='+encodeURIComponent(liveId));
+    if(!response.ok)return;
+    const state=await response.json();
+    if(!active || !state.completion)return;
+    setLiveResults(state.results);
+    setMessage((state.completion.exitCode===0 ? '实跑已结束' : '实跑异常，请查看 runner.log')+' · '+liveId);
+    setLiveId('');
+   }catch{}
+  },2000);
+  return ()=>{active=false;clearInterval(timer);};
+ },[liveId]);
  function save(){
   const view=ref.current?.getView();
   if(!view)return;
@@ -67,25 +87,39 @@ const links=elements.slice(1).map((next,i)=>({
  async function run(mode){
   const view=save();
   if(!view)return;
+  const archive=mode==='review';
+  const reviewCase=target || defaultReviewCase[type];
+  if(archive && reviewCase.slice(0,reviewCase.lastIndexOf('-'))!==defaultReviewCase[type].slice(0,-2)){
+   setMessage('请选择当前画布对应的题目');
+   return;
+  }
   const graphs=Object.fromEntries(Object.keys(catalog).map(familyKey=>{
    const stored=localStorage.getItem('week4-canvas-'+familyKey);
    return [familyKey,stored ? JSON.parse(stored) : null];
   }));
-  if(Object.values(graphs).some(graph=>!graph)){
+  if(!archive && Object.values(graphs).some(graph=>!graph)){
    setMessage('请先保存四类画布');
    return;
   }
   setBusy(true);
+  setReview(null);
+  setLiveResults([]);
   try{
    const response=await fetch('/test/week4/launch',{
     method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({mode,graphs,target:mode==='fresh' ? target : ''}),
+    body:JSON.stringify({mode,graphs,target:archive ? reviewCase : mode==='fresh' ? target : ''}),
    });
-   if(!response.ok)throw new Error('平台启动失败（HTTP '+response.status+'）');
-   const result=await response.json();
+   const result=await response.json().catch(()=>null);
+   if(!response.ok)throw new Error(result?.error || '平台启动失败（HTTP '+response.status+'）');
+   if(archive){
+    setReview(result);
+    setMessage('画布路径校验通过 · '+result.task);
+    return;
+   }
    const launch=result.data?.value;
    if(!response.ok || !launch?.platformRunId)throw new Error('RSI 后端未返回运行 ID');
-   setMessage(launch.launchStatus+' · '+launch.platformRunId);
+   if(launch.runDirectory)setLiveId(launch.platformRunId);
+   setMessage(launch.launchStatus+' · '+launch.platformRunId+(launch.runDirectory ? ' · '+launch.runDirectory : ''));
   }catch(error){setMessage(error.message);}
   finally{setBusy(false);}
  }
@@ -106,8 +140,9 @@ const links=elements.slice(1).map((next,i)=>({
   return <option key={id} value={id}>{id}</option>;
  }))}
  </select>
- <button type="button" disabled={busy} onClick={()=>run('fresh')}>从原始输入运行</button>
- <button type="button" disabled={busy} onClick={()=>run('recheck')}>复核已有产物</button>
+ <button type="button" disabled={busy || Boolean(liveId)} onClick={()=>run('fresh')}>从原始输入运行</button>
+ <button type="button" disabled={busy || Boolean(liveId)} onClick={()=>run('review')}>回放节点归档</button>
+ <button type="button" disabled={busy || Boolean(liveId)} onClick={()=>run('recheck')}>复核已有产物</button>
  {target.startsWith('stock-data-visualization-') &&
  <button type="button" disabled={busy} onClick={()=>run('repair-stock-'+target.at(-1))}>续修选中的股票题</button>}
  <output aria-live="polite">{message}</output>
@@ -117,6 +152,22 @@ const links=elements.slice(1).map((next,i)=>({
  <VisualDiagram ref={ref} canvasConfig={config}/>
  <aside style={{position:'absolute',left:27,bottom:27,zIndex:4,background:'#fff6e7',border:'1px solid #e8c58b',borderRadius:8,padding:'13px 17px',color:'#713d15',fontSize:14,pointerEvents:'none'}}>补救分支　节点失败 → 留在当前阶段修复 → 再提交检查点。官方判分失败记录为整题未通过。</aside>
  </section>
+ {liveResults.length>0 && <ul aria-label="本次实跑结果">
+  {liveResults.map(row=><li key={row.family+'-'+row.instance}>
+   {row.family}-{row.instance} · {row.treatment_passed===true ? '官方通过' : row.treatment_passed===false ? '官方未通过' : '运行未取得官判'}
+  </li>)}
+ </ul>}
+ {review && <section aria-label="节点归档回放" style={{marginTop:20}}>
+  <h2>节点归档回放</h2>
+  <p>{review.task} · 归档官方检查 {review.official.passed}/{review.official.total} · reward={review.official.reward}</p>
+  <p>本次校验当前画布的节点顺序，并读取历史 Qwen 产物和官方报告。</p>
+  {review.nodes.map(node=><details key={node.id}>
+   <summary>{node.title} · {node.id}</summary>
+   <p>输入　{node.contract.input}　输出　{node.contract.output}</p>
+   <pre style={{whiteSpace:'pre-wrap'}}>{node.skill}</pre>
+   <pre style={{whiteSpace:'pre-wrap'}}>{JSON.stringify(node.output,null,2)}</pre>
+  </details>)}
+ </section>}
  <footer style={{marginTop:18,fontSize:14,color:'#526679'}}>从当前 RSI Flow Platform 页面向 Spring Boot 提交十题复测</footer>
  </main>;
 }
