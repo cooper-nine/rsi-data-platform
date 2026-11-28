@@ -1,3 +1,7 @@
+# RSI Data Platform
+
+第四周验收入口为 `/test/week4`。依赖安装和启动步骤见[第四周前端启动](WEEK4.md)。
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started

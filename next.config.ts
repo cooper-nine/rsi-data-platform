@@ -1,10 +1,13 @@
 import type { NextConfig } from "next";
 
+const flowBackendUrl = process.env.RSI_FLOW_BACKEND_URL ?? "http://127.0.0.1:39910";
+
 const nextConfig: NextConfig = {
+  distDir: process.env.RSI_FLOW_DIST_DIR ?? ".next",
   typescript: {
     ignoreBuildErrors: true,
   },
-  output: 'export',
+  output: process.env.RSI_FLOW_STATIC_EXPORT === "1" ? "export" : undefined,
   images: {
     unoptimized: true,
     localPatterns: [
@@ -21,7 +24,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/flowTesting-core/:path*",
-        destination: "http://localhost:39910/:path*",
+        destination: `${flowBackendUrl}/:path*`,
       }
     ];
   },
