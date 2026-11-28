@@ -1,5 +1,7 @@
 # 第四周前端启动
 
+十个逐题画布请求位于 [examples/week4](examples/week4/)。每份请求都包含画布和单题 `target`，可通过本机页面的 `/test/week4/launch` 接口启动。
+
 评审可从总交付仓库用一条 PowerShell 命令启动画布，检查节点顺序、归档数据或使用自己的 Key 实跑。 [评审快速启动](https://github.com/cooper-nine/rsi-skilllearnbench-week4/blob/main/RUN.md#评审快速启动)
 
 使用 Node.js 24.15.0 和 pnpm 10.34.9。将 [Visual 依赖](https://github.com/cooper-nine/rsi-data-visual) 克隆到本仓库同级的 `rsi-flow-visual` 目录，其中包含前端引用的 `dist/index.js`。
