@@ -126,7 +126,7 @@ const links=elements.slice(1).map((next,i)=>({
  return <main style={{width:1320,margin:'42px auto',zoom:'min(1, calc(100vw / 1380px))'}}>
  <header style={{marginBottom:22}}><div style={{fontSize:14,color:'#295c8a'}}>RSI Flow Platform · 第四周</div><h1 style={{margin:'10px 0',fontSize:34}}>{family} · Qwen 节点编排</h1><div style={{color:'#485f76',fontSize:16}}>{cases} · 原始题目输入 · Docker 官方验收</div></header>
  <div style={{display:'flex',gap:12,marginBottom:16}}>
- <select aria-label="任务类型" value={type} onChange={event=>setType(event.target.value)}>
+ <select aria-label="任务类型" value={type} onChange={event=>{setType(event.target.value);setTarget('');setReview(null);}}>
  {Object.entries(catalog).map(([id,[label]])=><option key={id} value={id}>{label}</option>)}
  </select>
  <button type="button" onClick={save}>保存画布</button>
@@ -140,11 +140,11 @@ const links=elements.slice(1).map((next,i)=>({
   return <option key={id} value={id}>{id}</option>;
  }))}
  </select>
- <button type="button" disabled={busy || Boolean(liveId)} onClick={()=>run('fresh')}>从原始输入运行</button>
  <button type="button" disabled={busy || Boolean(liveId)} onClick={()=>run('review')}>回放节点归档</button>
+ <button type="button" disabled={busy || Boolean(liveId)} onClick={()=>run('fresh')}>从原始输入运行</button>
  <button type="button" disabled={busy || Boolean(liveId)} onClick={()=>run('recheck')}>复核已有产物</button>
  {target.startsWith('stock-data-visualization-') &&
- <button type="button" disabled={busy} onClick={()=>run('repair-stock-'+target.at(-1))}>续修选中的股票题</button>}
+ <button type="button" disabled={busy || Boolean(liveId)} onClick={()=>run('repair-stock-'+target.at(-1))}>续修选中的股票题</button>}
  <output aria-live="polite">{message}</output>
  </div>
  <section aria-label="可拖动编排画布" style={{height:390,position:'relative',border:'1px solid #c8d6e3',borderRadius:12,overflow:'hidden',background:'#eaf0f6'}}>
@@ -168,6 +168,5 @@ const links=elements.slice(1).map((next,i)=>({
    <pre style={{whiteSpace:'pre-wrap'}}>{JSON.stringify(node.output,null,2)}</pre>
   </details>)}
  </section>}
- <footer style={{marginTop:18,fontSize:14,color:'#526679'}}>从当前 RSI Flow Platform 页面向 Spring Boot 提交十题复测</footer>
  </main>;
 }
